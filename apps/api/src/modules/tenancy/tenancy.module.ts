@@ -13,9 +13,13 @@ import {InvitationUseCases} from './application/invitation-use-cases.js';
 import {PrismaInvitationRepository} from './infrastructure/prisma-invitation-repository.js';
 import {SecureInvitationToken} from './infrastructure/secure-invitation-token.js';
 import {InvitationsController} from './presentation/invitations.controller.js';
+import {DeploymentActivationController} from './presentation/deployment.controller.js';
+import {DeploymentActivationUseCases} from './application/deployment-use-cases.js';
+import {PrismaDeploymentActivationRepository} from './infrastructure/prisma-deployment-repository.js';
+import {EnvDeploymentMode,EnvProvisioningAuthorizer,EnvSelfServiceGate} from './infrastructure/env-deployment.js';
 
 @Module({
-  controllers:[GuardiansController,WorkspaceDirectoryController,WorkspaceController,InvitationsController],
+  controllers:[GuardiansController,WorkspaceDirectoryController,WorkspaceController,InvitationsController,DeploymentActivationController],
   providers:[{
     provide:GuardianUseCases,
     useFactory:()=>new GuardianUseCases(new PrismaGuardianRepository(),new PrismaMembershipAdapter()),
@@ -24,7 +28,13 @@ import {InvitationsController} from './presentation/invitations.controller.js';
     useFactory:()=>new WorkspaceDirectoryUseCases(new PrismaWorkspaceDirectory(),new PrismaMembershipAdapter()),
   },{
     provide:WorkspaceProvisionUseCases,
-    useFactory:()=>new WorkspaceProvisionUseCases(new PrismaWorkspaceProvisionRepository()),
+    useFactory:()=>new WorkspaceProvisionUseCases(new PrismaWorkspaceProvisionRepository(),new EnvSelfServiceGate()),
+  },{
+    provide:DeploymentActivationUseCases,
+    useFactory:()=>new DeploymentActivationUseCases(
+      new PrismaDeploymentActivationRepository(),new SecureInvitationToken(),
+      new EnvDeploymentMode(),new EnvProvisioningAuthorizer(),
+    ),
   },{
     provide:InvitationUseCases,
     useFactory:()=>new InvitationUseCases(

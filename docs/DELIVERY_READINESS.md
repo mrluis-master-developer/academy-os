@@ -21,7 +21,7 @@
 - Activar y supervisar recordatorios internos en servidor; correo, push o WhatsApp con consentimientos independientes, outbox externo y reintentos.
 - OAuth de Calendar/Meet, Zoom y Drive, revocación, refresco y permisos separados del login.
 - Probar IA con proveedor real y política de minimización de datos. El resumen breve existe como borrador revisable; no se publica solo.
-- Verificación legal y consentimiento de acudientes (el portal familiar y aprobación manual de vínculos ya existen en código), suplencias, feriados internacionales/regionales, dominios personalizados/white-label completo, multimoneda y analítica avanzada.
+- Verificación legal y consentimiento de acudientes (el portal familiar y aprobación manual de vínculos ya existen en código), feriados internacionales/regionales, dominios personalizados, multimoneda y analítica avanzada. La suplencia de una clase y la activación de una instancia dedicada ya están en código; la activación sigue apagada hasta `DEPLOYMENT_MODE=dedicated` y una clave de aprovisionamiento fuera del repositorio.
 
 ## Declaración de alcance
 CI verde valida código y pruebas automatizadas, no demuestra operación real de OAuth, pagos, emails o hosting. No anunciar AcademyOS como terminado hasta pasar el checklist de lanzamiento.

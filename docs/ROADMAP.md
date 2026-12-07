@@ -46,7 +46,7 @@ Cada marca `[x]` indica funcionalidad codificada en el repo, **no un lanzamiento
 - [~] Sedes y aulas con exclusión de horarios y capacidad. La suplencia de una clase individual ya está codificada; faltan recursos complementarios.
 - [~] Color de marca y logo HTTPS para la academia/catálogo público; faltan dominios personalizados con validación DNS, multimoneda y planes comerciales.
 - [ ] OneDrive, Dropbox, Outlook/Teams y más conectores.
-- [ ] Instancias dedicadas con activación segura del propietario.
+- [~] Instancias dedicadas con activación segura del propietario. El enlace de un solo uso, el bloqueo del alta abierta y la recuperación auditada están en código y apagados. Falta un despliegue dedicado real.
 - [~] Dashboard institucional agregado por período con datos reales de matrículas, agenda, prácticas, evidencias y comprobantes manuales. Faltan informes avanzados, soporte, facturación, backups, observabilidad y lanzamiento.
 
 ## Condiciones de lanzamiento
@@ -308,3 +308,9 @@ Cumplir [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Nunca considerar CI verde 
 - [x] El suplente no puede chocar con otra clase confirmada, otra suplencia activa ni una ausencia. El motivo queda en la academia. El aviso interno no lo copia y no sale por correo.
 - [x] El suplente ve la clase, toma asistencia y escribe notas, prácticas y materiales de esa sesión. No puede cancelarla.
 - [ ] Retirar la suplencia después de que la clase empezó sigue permitido para corregir un error. Falta validar la experiencia con academias reales.
+
+## Hito 46 — activación de instancia dedicada (2026-12-07)
+- [x] En modo dedicado, el alta abierta queda cerrada. El operador emite un enlace de un solo uso y dos horas, guardado como hash y atado a un correo.
+- [x] La sesión de Google de ese correo crea una sola academia con rol OWNER. Un enlace inválido, caducado, repetido o de otra cuenta recibe el mismo error. La concurrencia no crea dos propietarios.
+- [x] La recuperación auditada añade otro OWNER a la misma academia. Sin `DEPLOYMENT_MODE=dedicated` el comportamiento compartido no cambia.
+- [ ] Falta operar una instancia dedicada real con la clave de aprovisionamiento fuera del repositorio.

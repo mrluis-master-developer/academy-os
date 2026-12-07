@@ -302,3 +302,8 @@ pnpm typecheck && pnpm test && pnpm build
 - Un gestor asigna un docente suplente a una clase confirmada futura. La serie y el docente titular no cambian. El suplente enseña esa sesión: agenda, asistencia, notas, prácticas y materiales. No cancela la clase.
 - Se rechaza si el suplente ya tiene clase, otra suplencia o una ausencia en ese horario, o si es el mismo docente. El motivo no viaja en el aviso ni por correo. Migración `zn_session_covers`.
 - Al retirar la suplencia se recupera el acceso del titular y el suplente deja de ver la clase. Pendiente probarlo con una academia real.
+
+## Hito 46 — activación de instancia dedicada
+- Con `DEPLOYMENT_MODE=dedicated`, nadie crea una academia por llegar primero. Un operador emite un enlace de un solo uso, de dos horas, atado a un correo. Solo la sesión de Google de ese correo consume el enlace y crea el espacio con rol OWNER.
+- El token se guarda como hash. Un enlace inválido, caducado, usado o de otro correo responde el mismo error y no revela cuál falló. Dos consumos simultáneos dejan una sola academia. La recuperación añade otro OWNER a la misma academia y queda auditada.
+- El modo compartido no cambia: sin esa variable sigue el alta normal. La clave `PROVISIONING_KEY` no se commitea. Falta un despliegue dedicado real.

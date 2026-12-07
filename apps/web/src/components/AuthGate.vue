@@ -14,7 +14,7 @@ import NotificationCenter from './NotificationCenter.vue';
 type Workspace = { id: string; name: string; slug: string; type: 'SOLO'|'ACADEMY'; brandColor: string };
 type Membership = { role: string; workspace: Workspace };
 type Identity = { id: string; name: string; email: string };
-const state = ref<'loading'|'login'|'setup'|'ready'|'platform'|'error'>('loading');
+const state = ref<'loading'|'login'|'setup'|'ready'|'platform'|'error'|'locked'>('loading');
 const platformRoute=/^\/platform\/?$/.test(window.location.pathname);
 const operator=ref(false);
 const googleConfigured = ref(false);
@@ -24,6 +24,8 @@ const selected = ref<Workspace | null>(null);
 const demo = ref(false);
 const operations = ref(true);
 const pendingInvite = ref('');
+const pendingActivation = ref('');
+const setupMode = ref<{mode:'saas'|'dedicated';activationRequired:boolean}>({mode:'saas',activationRequired:false});
 const busy = ref(false);
 const error = ref('');
 const step = ref(1);
@@ -46,6 +48,13 @@ async function load() {
   operator.value=false;
   error.value = '';
   try {
+    const status = await fetch('/api/v1/setup-status');
+    if (status.ok) {
+      const reported = await status.json() as {mode?:string;activationRequired?:boolean};
+      if (reported.mode === 'saas' || reported.mode === 'dedicated') {
+        setupMode.value = {mode:reported.mode, activationRequired:Boolean(reported.activationRequired)};
+      }
+    }
     const config = await fetch('/api/v1/auth-config');
     if (!config.ok) throw new Error('El servidor no está disponible.');
     googleConfigured.value = Boolean((await config.json()).googleConfigured);
@@ -69,6 +78,10 @@ async function load() {
       selected.value=null;state.value='platform';return;
     }
     if (!memberships.value.length) {
+      if (setupMode.value.mode === 'dedicated' && !pendingActivation.value) {
+        state.value = 'locked';
+        return;
+      }
       name.value = `Academia de ${body.user.name.split(' ')[0]}`;
       state.value = 'setup';
       return;
@@ -88,8 +101,10 @@ async function signOut() { await authClient.signOut(); user.value=null; membersh
 async function create() {
   busy.value=true; error.value='';
   try {
-    const response=await fetch('/api/v1/workspaces', { method:'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ requestId:requestId.value, type:type.value, name:name.value.trim(), timezone:timezone.value, subjects:subjects.value }) });
-    if(!response.ok) { const body=await response.json().catch(()=>null); throw Error(response.status===409?'Este nombre ya está ocupado. Prueba con otro.':body?.message || 'No pudimos crear el espacio.'); }
+    const activating = setupMode.value.mode === 'dedicated';
+    const response=await fetch(activating ? '/api/v1/tenant-activation' : '/api/v1/workspaces', { method:'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(activating ? { token:pendingActivation.value, type:type.value, name:name.value.trim(), timezone:timezone.value, subjects:subjects.value } : { requestId:requestId.value, type:type.value, name:name.value.trim(), timezone:timezone.value, subjects:subjects.value }) });
+    if(!response.ok) { const body=await response.json().catch(()=>null); throw Error(response.status===409?'Este nombre ya está ocupado. Prueba con otro.':activating?'No se pudo activar esta instalación. El enlace no es válido, caducó o no corresponde a esta cuenta de Google.':body?.message || 'No pudimos crear el espacio.'); }
+    if (activating) { pendingActivation.value=''; sessionStorage.removeItem('academy:activate'); }
     const workspace=await response.json() as Workspace;
     selected.value=workspace;
     memberships.value.push({ role:'OWNER', workspace });
@@ -102,12 +117,20 @@ function toggleSubject(s:string) { subjects.value=subjects.value.includes(s)?sub
 onMounted(()=>{
   const url = new URL(window.location.href);
   const invite = url.searchParams.get('invite');
+  let stripped=false;
   if(invite && /^[a-zA-Z0-9_-]{40,100}$/.test(invite)){
     pendingInvite.value=invite;
     sessionStorage.setItem('academy:invite',invite);
     url.searchParams.delete('invite');
-    window.history.replaceState({},'',url.pathname+url.search+url.hash);
+    stripped=true;
   }
+  const activate = url.searchParams.get('activate') || sessionStorage.getItem('academy:activate') || '';
+  if(/^[a-zA-Z0-9_-]{40,100}$/.test(activate)){
+    pendingActivation.value=activate;
+    sessionStorage.setItem('academy:activate',activate);
+    if(url.searchParams.has('activate')){url.searchParams.delete('activate');stripped=true;}
+  }
+  if(stripped) window.history.replaceState({},'',url.pathname+url.search+url.hash);
   void load();
 });
 </script>
@@ -134,7 +157,7 @@ onMounted(()=>{
           <a v-if="!demo&&operator" href="/platform" class="rounded-lg border border-outline px-3 py-2 font-bold text-brand">Plataforma</a>
           <UiThemeSwitcher />
           <select v-if="!demo && memberships.length>1" aria-label="Elegir academia" class="rounded-lg border border-outline px-2 py-1 text-xs" :value="selected?.id" @change="selected=memberships.find(m=>m.workspace.id===($event.target as HTMLSelectElement).value)?.workspace || null"><option v-for="m in memberships" :key="m.workspace.id" :value="m.workspace.id">{{ m.workspace.name }}</option></select>
-          <button v-if="!demo" class="rounded-lg border border-outline px-3 py-2 font-bold text-muted" @click="newWorkspace">Nueva academia</button>
+          <button v-if="!demo && setupMode.mode!=='dedicated'" class="rounded-lg border border-outline px-3 py-2 font-bold text-muted" @click="newWorkspace">Nueva academia</button>
           <button v-if="!demo" class="rounded-lg border border-outline px-3 py-2 font-bold text-muted" @click="operations=!operations">{{ operations ? 'Ver prototipo' : 'Gestión real' }}</button>
           <button class="rounded-lg border border-outline px-3 py-2 font-bold text-muted" @click="demo ? (demo=false,state='login') : signOut()">{{ demo ? 'Salir de la demo' : 'Cerrar sesión' }}</button>
         </div>
@@ -154,11 +177,16 @@ onMounted(()=>{
         <p class="mt-4 text-sm leading-7 text-muted">Organiza tus clases, acompaña a tus alumnos y crea tu propio espacio educativo. Sin contraseñas ni formularios largos.</p>
         <UiButton variant="secondary" size="lg" class="mt-8" block :loading="busy" :disabled="!googleConfigured" @click="signIn"><span class="text-xl font-black text-[#4285F4]">G</span>Continuar con Google</UiButton>
         <p v-if="!googleConfigured" class="mt-3 text-center text-xs text-warning">El administrador debe configurar Google OAuth en el servidor para habilitar el acceso.</p>
-        <p v-if="!platformRoute" class="mt-6 text-center text-xs text-muted">¿Solo quieres explorar? <button class="font-bold text-brand underline" @click="demo=true">Ver una demostración</button></p>
+        <p v-if="!platformRoute && setupMode.mode!=='dedicated'" class="mt-6 text-center text-xs text-muted">¿Solo quieres explorar? <button class="font-bold text-brand underline" @click="demo=true">Ver una demostración</button></p>
+      </template>
+      <template v-else-if="state==='locked'">
+        <h1 class="text-2xl font-extrabold">Esta instalación todavía no tiene propietario</h1>
+        <p class="mt-4 text-sm leading-7 text-muted">Hace falta el enlace de un solo uso que entrega quien aprovisiona AcademyOS. Entrar con Google no convierte a la primera persona que llega en propietaria.</p>
+        <UiButton v-if="user" variant="secondary" class="mt-6" @click="signOut">Cerrar sesión</UiButton>
       </template>
       <template v-else-if="state==='setup'">
         <a v-if="operator" href="/platform" class="mb-4 block text-xs font-bold text-brand">Ir a la administración de plataforma</a>
-        <div class="mb-6 flex justify-between text-xs font-bold text-brand"><span>Configura tu espacio</span><span>Paso {{ step }} de 3</span></div>
+        <div class="mb-6 flex justify-between text-xs font-bold text-brand"><span>{{ setupMode.mode==='dedicated' ? 'Configura tu academia' : 'Configura tu espacio' }}</span><span>Paso {{ step }} de 3</span></div>
         <div class="mb-8 grid grid-cols-3 gap-2"><div v-for="i in 3" :key="i" :class="i<=step?'bg-brand':'bg-brand-soft'" class="h-1.5 rounded-full"></div></div>
         <template v-if="step===1">
           <h1 class="text-2xl font-extrabold">¿Qué vas a crear?</h1><p class="mt-3 text-sm text-muted">Puedes cambiar detalles y añadir profesores más adelante.</p>
