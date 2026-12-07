@@ -120,6 +120,7 @@ model User {
   reviewedPackageOrders PackageOrder[] @relation("PackageOrderReviewer")
   assignedSessionCovers SessionCover[] @relation("CoverAssigner")
   releasedSessionCovers SessionCover[] @relation("CoverReleaser")
+  consumedDeploymentInvites DeploymentInvite[] @relation("DeploymentInviteConsumer")
 }
 
 model Workspace {
@@ -172,6 +173,7 @@ model Workspace {
   saasSubscription SaasSubscription?
   saasPlanChanges SaasPlanChange[]
   saasBillingOrders SaasBillingOrder[]
+  installation Installation?
 }
 
 model WorkspaceMember {
@@ -466,6 +468,56 @@ model Verification {
   updatedAt  DateTime @updatedAt
   @@index([identifier])
   @@map("verification")
+}
+
+enum InstallationStatus {
+  UNINITIALIZED
+  ACTIVE
+}
+
+enum DeploymentInvitePurpose {
+  ACTIVATE
+  RECOVER
+}
+
+enum DeploymentAuditAction {
+  ISSUED
+  CONSUMED
+  REJECTED
+}
+
+/// One row per process. SaaS ignores it; a dedicated instance consumes a one-use invite.
+model Installation {
+  id          String             @id @default("deployment")
+  status      InstallationStatus @default(UNINITIALIZED)
+  workspaceId String?            @unique
+  activatedAt DateTime?
+  workspace   Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+}
+
+model DeploymentInvite {
+  id               String                  @id @default(cuid())
+  tokenHash        String                  @unique
+  email            String
+  purpose          DeploymentInvitePurpose
+  expiresAt        DateTime
+  consumedAt       DateTime?
+  consumedByUserId String?
+  createdAt        DateTime                @default(now())
+  consumedBy       User?                   @relation("DeploymentInviteConsumer", fields: [consumedByUserId], references: [id], onDelete: SetNull)
+  audits           DeploymentAudit[]
+  @@index([email])
+}
+
+model DeploymentAudit {
+  id          String                  @id @default(cuid())
+  action      DeploymentAuditAction
+  purpose     DeploymentInvitePurpose?
+  inviteId    String?
+  actorUserId String?
+  createdAt   DateTime                @default(now())
+  invite      DeploymentInvite?       @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  @@index([createdAt])
 }
 
 model SetupRequest {

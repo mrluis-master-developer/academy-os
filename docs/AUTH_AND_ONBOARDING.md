@@ -45,6 +45,8 @@ Estimated interactive inputs: workspace type + editable space name; optional sub
 
 ## Experience B — New isolated white-label deployment
 
+Implemented behind `DEPLOYMENT_MODE=dedicated` and `PROVISIONING_KEY` (at least 32 characters, never committed). `GET /api/v1/setup-status` reports only the mode and whether activation is still required. `POST /api/v1/deployment/invites` mints a two-hour invite. `POST /api/v1/tenant-activation` consumes it. Shared SaaS signup is unchanged when the mode is unset.
+
 Only if we deploy a **dedicated instance** for a school/teacher, rather than standard multi-tenant signup:
 
 - Deployment has an installation status \`UNINITIALIZED\` and a one-use, short-lived, server-issued setup invite. The target identity/email is controlled by the operator/provisioning process.
